@@ -63,7 +63,7 @@ export const debtRemaining = (d: any) => Math.max(0, Math.min((d.monthly || 0) -
 export const dueNow = (d: any) => debtRemaining(d);
 
 export async function payBill(b: any, amount: number, walletId: number) {
-  if (!(amount > 0)) throw new Error("Lagyan ng buong amount.");
+  if (!(amount > 0)) throw new Error("Enter a valid amount.");
   await db.transaction("rw", db.bills, db.transactions, async () => {
     await db.transactions.add({
       type: "expense",
@@ -80,14 +80,13 @@ export async function payBill(b: any, amount: number, walletId: number) {
 }
 
 export async function payDebt(d: any, amount: number, walletId: number) {
-  if (!(amount > 0)) throw new Error("Lagyan ng buong amount.");
-  if (!(d.monthly > 0)) throw new Error("Check ang hulog na utang.");
+  if (!(amount > 0)) throw new Error("Enter a valid amount.");
+  if (!(d.monthly > 0)) throw new Error("Check the monthly debt payment.");
   const max = Math.max(0, d.total - d.paid);
-  if (amount > max) throw new Error("Sobra sa natitirang utang.");
+  if (amount > max) throw new Error("Exceeds remaining debt.");
 
   await db.transaction("rw", db.debts, db.transactions, async () => {
-    // Kung dalawang hulog sa isang bayad, ang sobrang bahagi ay hindi nawawala:
-    // ito ay nire-apply sa kasunod na hulog at ket naka-advance ang due date.
+    // Carry over any overpayment into the next cycle and advance the due date.
     let cyc = (d.cyc || 0) + amount;
     let next = d.nextDueDate;
     let steps = 0;
@@ -96,13 +95,13 @@ export async function payDebt(d: any, amount: number, walletId: number) {
       next = nextMonth(next, d.day);
       steps++;
     }
-    if (steps === 24) throw new Error("Sobra sa amount. Check ang utang.");
+    if (steps === 24) throw new Error("Amount too large. Check the debt details.");
 
     await db.transactions.add({
       type: "expense",
       amount,
       walletId,
-      category: "Utang",
+      category: "Debt",
       note: d.name,
       date: ymd(),
       fee: 0,
@@ -146,7 +145,7 @@ export function downloadFile(filename: string, content: string, type: string) {
 export async function importData(file: File) {
   const data = JSON.parse(await file.text());
   if (!data || typeof data !== "object" || !Array.isArray(data.wallets) || !Array.isArray(data.transactions)) {
-    throw new Error("Hindi ito wallet backup file.");
+    throw new Error("Not a valid wallet backup file.");
   }
   const normalized: any = {};
   for (const n of names) normalized[n] = Array.isArray(data[n]) ? data[n] : [];

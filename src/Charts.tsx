@@ -30,20 +30,20 @@ export function DailyChart({
   return (
     <>
       <div className="chart-head">
-        <h3>Gasto kada araw</h3>
-        <div className="seg" role="group" aria-label="Panahon">
+        <h3>Daily spending</h3>
+        <div className="seg" role="group" aria-label="Timeframe">
           <button className={days === 7 ? "on" : ""} onClick={() => onDaysChange(7)}>7 d</button>
           <button className={days === 30 ? "on" : ""} onClick={() => onDaysChange(30)}>30 d</button>
         </div>
       </div>
 
       {max.total <= 0 ? (
-        <p className="chart-empty">Wala pang gasto sa napiling panahon.</p>
+        <p className="chart-empty">No spending in the selected period.</p>
       ) : (
         <div
           className="chart"
           role="img"
-          aria-label={`Gasto kada araw. Pinakamalaki ${format(max.total)} sa ${max.full}.`}
+          aria-label={`Daily spending. Highest ${format(max.total)} on ${max.full}.`}
         >
           {data.map((d) => {
             const pct = Math.max(d.total > 0 ? 2 : 0, Math.round((d.total / maxTotal) * 100));
@@ -63,11 +63,12 @@ export function DailyChart({
       <p className="chart-legend">
         {max.total > 0 ? (
           <>
-            Pinakamalaki: <b>{max.full}</b> — {format(max.total)}
-            {max.topCategory ? ` · ${max.topCategory}` : ""} · {max.count} transaksyon
+            Highest: <b>{max.full}</b>: {format(max.total)}
+            {max.topCategory ? ` · ${max.topCategory}` : ""} · {max.count}{" "}
+            {max.count === 1 ? "transaction" : "transactions"}
           </>
         ) : (
-          <>Wala pang gasto sa napiling panahon.</>
+          <>No spending in the selected period.</>
         )}
       </p>
     </>
@@ -83,7 +84,7 @@ export function CategoryDonut({
   total: number;
   format: (n: number) => string;
 }) {
-  if (total <= 0) return <p className="chart-empty">Wala pang gasto itong buwan.</p>;
+  if (total <= 0) return <p className="chart-empty">No spending this month.</p>;
 
   let acc = 0;
   const stops = slices.map((s) => {
@@ -98,10 +99,10 @@ export function CategoryDonut({
         className="donut"
         style={{ background: `conic-gradient(${stops.join(",")})` }}
         role="img"
-        aria-label={`Gasto ayon sa kategorya. Kabuuan ${format(total)}.`}
+        aria-label={`Spending by category. Total ${format(total)}.`}
       >
         <div className="donut-center">
-          <small>Itong buwan</small>
+          <small>This month</small>
           <b>{format(total)}</b>
         </div>
       </div>

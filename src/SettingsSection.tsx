@@ -45,9 +45,9 @@ export function SettingsSection(props: Props) {
   async function addWallet(e: FormEvent) {
     e.preventDefault();
     const name = newName.trim();
-    if (!name) return alert("Lagyan ng pangalan.");
+    if (!name) return alert("Enter a name.");
     if (wallets.some((w: any) => w.name.toLowerCase() === name.toLowerCase())) {
-      return alert("May wallet na may pangalan na ito.");
+      return alert("A wallet with this name already exists.");
     }
     await onAddWallet(name, cents(newInitial));
     setNewName("");
@@ -57,9 +57,9 @@ export function SettingsSection(props: Props) {
   async function saveRename(e: FormEvent) {
     e.preventDefault();
     const name = renameName.trim();
-    if (!name) return alert("Lagyan ng pangalan.");
+    if (!name) return alert("Enter a name.");
     if (wallets.some((w: any) => w.name.toLowerCase() === name.toLowerCase() && w.id !== renaming)) {
-      return alert("May wallet na may pangalan na ito.");
+      return alert("A wallet with this name already exists.");
     }
     if (renaming === null) return;
     await onRenameWallet(renaming, name);
@@ -67,32 +67,32 @@ export function SettingsSection(props: Props) {
   }
 
   async function deleteWallet(w: any) {
-    if (used(w)) return alert("May transaksyon o template sa wallet na ito.");
-    if (!confirm(`Burahin ang ${w.name}? Hindi maibabalik.`)) return;
+    if (used(w)) return alert("This wallet has transactions or templates.");
+    if (!confirm(`Delete ${w.name}? This cannot be undone.`)) return;
     await onDeleteWallet(w);
   }
 
   async function saveBudget(e: FormEvent) {
     e.preventDefault();
     const amount = cents(bAmount);
-    if (amount <= 0) return alert("Lagyan ng positibong amount.");
+    if (amount <= 0) return alert("Enter a positive amount.");
     await onSaveBudget(bCat, amount);
     setBAmount("");
   }
 
   async function deleteBudget(b: any) {
-    if (!confirm(`Alisin ang budget na ${b.category}?`)) return;
+    if (!confirm(`Remove the ${b.category} budget?`)) return;
     await onDeleteBudget(b.id);
   }
 
   async function onImport(e: ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0];
     if (!file) return;
-    if (confirm("Papalitan ang lahat ng data sa file na ito. Ituloy?")) {
+    if (confirm("This will replace all current data with this file. Continue?")) {
       try {
         await onImportFile(file);
       } catch (err: any) {
-        alert("Hindi na-import: " + err.message);
+        alert("Import failed: " + err.message);
       }
     }
     e.target.value = "";
@@ -101,7 +101,7 @@ export function SettingsSection(props: Props) {
   async function eraseAll() {
     if (
       !confirm(
-        "Burahin LAHAT ng data: wallets, transaksyon, bills, utang, at budgets. Hindi maibabalik. Klurutin?"
+        "Erase ALL data: wallets, transactions, bills, debts, and budgets. This cannot be undone. Continue?"
       )
     ) {
       return;
@@ -112,23 +112,22 @@ export function SettingsSection(props: Props) {
   return (
     <>
       <section className="card">
-        <h2>Payday / next sahod</h2>
+        <h2>Next payday</h2>
         <p className="hint">
-          Ginagamit sa "safe to spend" — ang mga bill at utang na bago ito ay nakalaan. Kung past ang
-          date, awtomatikong sa susunod na buwan.
+          Used for "Safe to spend": bills and debts due before this date are reserved. Past dates roll
+          forward to next month automatically.
         </p>
         <input type="date" value={payday} onChange={(e) => onPaydayChange(e.target.value)} />
       </section>
 
       <section className="card">
-        <h2>Mga wallet</h2>
+        <h2>Wallets</h2>
         <p className="hint">
-          Dito mo magdagdag, palitan ang pangalan, o bumura. Sa Home, ang tap sa wallet ay nag-set ng
-          actual balance.
+          Add, rename, or delete wallets here. On Home, tap a wallet to set its actual balance.
         </p>
         <form className="grid-form" onSubmit={addWallet}>
           <input
-            placeholder="Pangalan (hal. Revolut)"
+            placeholder="Name (e.g. Revolut)"
             value={newName}
             onChange={(e) => setNewName(e.target.value)}
             maxLength={24}
@@ -136,7 +135,7 @@ export function SettingsSection(props: Props) {
           />
           <input
             inputMode="decimal"
-            placeholder="Simula sa balance (optional)"
+            placeholder="Starting balance (optional)"
             value={newInitial}
             onChange={(e) => setNewInitial(e.target.value)}
           />
@@ -144,7 +143,7 @@ export function SettingsSection(props: Props) {
         </form>
 
         {wallets.length === 0 ? (
-          <p className="empty">Walang wallet. Magdagdag ng unang wallet.</p>
+          <p className="empty">No wallets yet. Add your first wallet.</p>
         ) : (
           <ul className="manage-list">
             {wallets.map((w: any) => (
@@ -156,7 +155,7 @@ export function SettingsSection(props: Props) {
                       onChange={(e) => setRenameName(e.target.value)}
                       maxLength={24}
                       required
-                      aria-label="Pangalan ng wallet"
+                      aria-label="Wallet name"
                     />
                     <button className="primary">Save</button>
                     <button type="button" onClick={() => setRenaming(null)}>
@@ -178,7 +177,7 @@ export function SettingsSection(props: Props) {
                       Rename
                     </button>
                     {used(w) ? (
-                      <small className="muted">may history</small>
+                      <small className="muted">in use</small>
                     ) : (
                       <button onClick={() => deleteWallet(w)}>Delete</button>
                     )}
@@ -191,28 +190,28 @@ export function SettingsSection(props: Props) {
       </section>
 
       <section className="card">
-        <h2>Budgets kada buwan</h2>
+        <h2>Monthly budgets</h2>
         <p className="hint">
-          Limit kada kategorya. Ang label ay "pwede pa" o "sobra" base sa itong buwan.
+          Limit per category. Shows remaining or over-budget for this month.
         </p>
         <form className="grid-form" onSubmit={saveBudget}>
-          <select value={bCat} onChange={(e) => setBCat(e.target.value)} aria-label="Kategorya">
+          <select value={bCat} onChange={(e) => setBCat(e.target.value)} aria-label="Category">
             {CATS.map((c) => (
               <option key={c}>{c}</option>
             ))}
           </select>
           <input
             inputMode="decimal"
-            placeholder="Limit (hal. 3000)"
+            placeholder="Limit (e.g. 3000)"
             value={bAmount}
             onChange={(e) => setBAmount(e.target.value)}
             required
           />
-          <button className="primary">{budgets.some((b: any) => b.category === bCat) ? "I-update" : "Maglagay"}</button>
+          <button className="primary">{budgets.some((b: any) => b.category === bCat) ? "Update" : "Add budget"}</button>
         </form>
 
         {budgetRows.length === 0 ? (
-          <p className="empty">Walang budget pa. Maglagay ng unang one.</p>
+          <p className="empty">No budgets yet. Add your first one.</p>
         ) : (
           <ul className="budget-list">
             {budgetRows.map((b: any) => {
@@ -222,7 +221,7 @@ export function SettingsSection(props: Props) {
                 <li key={b.id}>
                   <div>
                     <b>{b.category}</b>
-                    <small>{over ? `Sobra ${peso(b.spent - b.amount)}` : `Pwede pa ${peso(b.amount - b.spent)}`}</small>
+                    <small>{over ? `Over by ${peso(b.spent - b.amount)}` : `${peso(b.amount - b.spent)} left`}</small>
                   </div>
                   <span className="muted">
                     {peso(b.spent)} / {peso(b.amount)}
@@ -244,14 +243,14 @@ export function SettingsSection(props: Props) {
           </ul>
         )}
         <p className="muted small">
-          Budget total: {peso(totalBudget)} · gasto sa may budget: {peso(spentBudget)}
+          Total budget: {peso(totalBudget)} · spent in budgeted categories: {peso(spentBudget)}
         </p>
       </section>
 
       <section className="card">
-        <h2>Data at backup</h2>
+        <h2>Data and backup</h2>
         <p className="hint">
-          Ang data ay nasa browser lang. Mag-export ng backup regular — ito ang mo na lang ang kopya.
+          Your data stays in this browser only. Export a backup regularly, as this is your only copy.
         </p>
         <div className="row">
           <button className="primary" onClick={onExportJson}>
@@ -260,18 +259,18 @@ export function SettingsSection(props: Props) {
           <button onClick={onExportCsv}>Export CSV</button>
         </div>
         <label className="muted small">
-          Import JSON (papalitan ang lahat ng data)
+          Import JSON (replaces all current data)
           <input type="file" accept=".json,application/json" onChange={onImport} />
         </label>
 
         {!confirmErase ? (
           <button className="danger" onClick={() => setConfirmErase(true)}>
-            Erase lahat ng data
+            Erase all data
           </button>
         ) : (
           <div className="danger-box">
             <p>
-              <strong>Hindi ka na makakabalik.</strong> Burahin ang wallets, transaksyon, bills, utang, at
+              <strong>This cannot be undone.</strong> Erase all wallets, transactions, bills, debts, and
               budgets.
             </p>
             <div className="row">
@@ -282,10 +281,10 @@ export function SettingsSection(props: Props) {
                   setConfirmErase(false);
                 }}
               >
-                Kluturin lahat
+                Erase everything
               </button>
               <button type="button" onClick={() => setConfirmErase(false)}>
-                Baka
+                Cancel
               </button>
             </div>
           </div>
@@ -293,11 +292,11 @@ export function SettingsSection(props: Props) {
       </section>
 
       <section className="card">
-        <h2>Tungkol</h2>
+        <h2>About</h2>
         <p className="muted small">
-          Wallet Tracker 1.2.0. Offline-first PWA. Ang data ay nasa IndexedDB ng browser na ito; walang
-          server o account. Tinutulungan ng app na permanizehin ang storage, pero kahit ganoon, mag-export
-          ng backup palagi.
+          Wallet Tracker 1.2.0. Offline-first PWA. Data is stored in this browser&apos;s IndexedDB with
+          no server or account. The app requests persistent storage, but you should still export backups
+          regularly.
         </p>
       </section>
     </>

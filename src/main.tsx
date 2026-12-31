@@ -6,14 +6,63 @@ import {
   importData, nextPayday, defaultPayday, resetAll, upsertBudget, toCsv, downloadFile,
 } from "./db";
 import { CATS, colorFor } from "./categories";
-import { DailyChart, CategoryDonut } from "./charts";
-import { SettingsSection } from "./settings";
-import "./style.css";
+import { DailyChart, CategoryDonut } from "./Charts";
+import { SettingsSection } from "./SettingsSection";
+import "./styles.css";
 
 const formatPayday = (s: string) => {
   const d = new Date(`${s}T00:00:00`);
   return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 };
+
+function NavIcon({ name }: { name: "Home" | "Add" | "Bills" | "Settings" | "History" }) {
+  const props = {
+    viewBox: "0 0 24 24",
+    fill: "none",
+    stroke: "currentColor",
+    strokeWidth: 1.85,
+    strokeLinecap: "round" as const,
+    strokeLinejoin: "round" as const,
+    "aria-hidden": true,
+  };
+  if (name === "Home") {
+    return (
+      <svg {...props}>
+        <path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z" />
+      </svg>
+    );
+  }
+  if (name === "Add") {
+    return (
+      <svg {...props}>
+        <path d="M12 5v14M5 12h14" />
+      </svg>
+    );
+  }
+  if (name === "Bills") {
+    return (
+      <svg {...props}>
+        <path d="M6 3h12a1 1 0 0 1 1 1v17l-2.5-1.75L14 21l-2-1.75L10 21l-2.5-1.75L5 21V4a1 1 0 0 1 1-1Z" />
+        <path d="M9 8.5h6M9 12.5h6" />
+      </svg>
+    );
+  }
+  if (name === "Settings") {
+    return (
+      <svg {...props}>
+        <path d="M4 7.5h4M12 7.5h8M4 16.5h8M16 16.5h4" />
+        <circle cx="10" cy="7.5" r="2" />
+        <circle cx="14" cy="16.5" r="2" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...props}>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M12 7.5V12l3 2" />
+    </svg>
+  );
+}
 
 function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
   return (
@@ -21,7 +70,7 @@ function Modal({ title, children, onClose }: { title: string; children: ReactNod
       <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
         <div className="sheet-head">
           <b>{title}</b>
-          <button type="button" className="icon" onClick={onClose} aria-label="Isara">×</button>
+          <button type="button" className="icon" onClick={onClose} aria-label="Close">×</button>
         </div>
         {children}
       </div>
@@ -105,7 +154,7 @@ function App() {
 
   const catSlices = [...spentByCat.entries()]
     .sort((a, b) => b[1] - a[1])
-    .map(([label, amount]) => ({ label: label || "Iba pa", amount, color: colorFor(label || "Iba pa") }));
+    .map(([label, amount]) => ({ label: label || "Other", amount, color: colorFor(label || "Other") }));
 
   const dayData = Array.from({ length: days }, (_, i) => {
     const d = new Date();
@@ -115,7 +164,7 @@ function App() {
     const items = txs.filter((t) => t.type === "expense" && t.date === key);
     const total = items.reduce((s, t) => s + t.amount + (t.fee || 0), 0);
     const byCat = new Map<string, number>();
-    for (const t of items) byCat.set(t.category || "Iba pa", (byCat.get(t.category || "Iba pa") || 0) + t.amount + (t.fee || 0));
+    for (const t of items) byCat.set(t.category || "Other", (byCat.get(t.category || "Other") || 0) + t.amount + (t.fee || 0));
     let topCategory = "";
     let topAmt = -1;
     for (const [c, a] of byCat) if (a > topAmt) { topAmt = a; topCategory = c; }
@@ -172,9 +221,9 @@ function App() {
       if (form.type === "transfer") t.toWalletId = f.get("toWalletId") ? Number(f.get("toWalletId")) : undefined;
       else delete t.toWalletId;
 
-      if (amount <= 0) return alert("Lagyan ng tamang amount.");
-      if (wallets.length === 0) return alert("Mag-add muna ng wallet.");
-      if (t.type === "transfer" && t.walletId === t.toWalletId) return alert("Pumili ng magkaibang wallet.");
+      if (amount <= 0) return alert("Enter a valid amount.");
+      if (wallets.length === 0) return alert("Add a wallet first.");
+      if (t.type === "transfer" && t.walletId === t.toWalletId) return alert("Choose different wallets.");
 
       if (form.id) await db.transactions.put({ ...t, id: form.id });
       else await db.transactions.add(t);
@@ -206,8 +255,8 @@ function App() {
     try {
       const amount = cents(payAmount);
       const max = payTarget.kind === "debt" ? Math.max(0, payTarget.item.total - payTarget.item.paid) : Number.POSITIVE_INFINITY;
-      if (amount <= 0) return setPayError("Lagyan ng buong amount.");
-      if (amount > max) return setPayError(`Sobra. Ang max ay ${peso(max)}.`);
+      if (amount <= 0) return setPayError("Enter a valid amount.");
+      if (amount > max) return setPayError(`Exceeds limit. Max is ${peso(max)}.`);
       try {
         if (payTarget.kind === "bill") await payBill(payTarget.item, amount, payWallet);
         else await payDebt(payTarget.item, amount, payWallet);
@@ -216,7 +265,7 @@ function App() {
         setPayAmount("");
         setPayError("");
       } catch (err: any) {
-        setPayError(err?.message || "Hindi na-save. Check ang amount at wallet.");
+        setPayError(err?.message || "Could not save. Check the amount and wallet.");
       }
     } finally {
       busyRef.current = false;
@@ -237,7 +286,7 @@ function App() {
     if (!w) return;
     const next = cents(adjustAmount);
     const current = balance(w, txs);
-    if (next < 0) return setAdjustError("Hindi puwedeng negative ang balanse.");
+    if (next < 0) return setAdjustError("Balance cannot be negative.");
     if (next === current) {
       setAdjustId(null);
       setAdjustAmount("");
@@ -253,7 +302,7 @@ function App() {
     const later = t.link
       ? txs.some((x) => x.link?.kind === t.link.kind && x.link.id === t.link.id && x.id > t.id)
       : false;
-    const dot = t.type === "transfer" ? "#7d8c87" : colorFor(t.category || "Iba pa");
+    const dot = t.type === "transfer" ? "#7d8c87" : colorFor(t.category || "Other");
     return (
       <li key={t.id}>
         <div className="tx-main">
@@ -275,7 +324,7 @@ function App() {
         {(!t.link || !later) && (
           <button
             onClick={() => {
-              const msg = t.link ? "Burahin ang bayad na ito? Ibabalik ang due date." : "Burahin ito?";
+              const msg = t.link ? "Delete this payment? The due date will be restored." : "Delete this transaction?";
               if (confirm(msg)) removeTx(t);
             }}
           >
@@ -296,12 +345,12 @@ function App() {
           <small className={date < ymd() ? "expense" : ""}>
             {date < ymd() ? "Overdue, " : "Due "}
             {date}
-            {kind === "debt" && `, kulang ${peso(x.total - x.paid)}`}
+            {kind === "debt" && `, ${peso(x.total - x.paid)} left`}
           </small>
         </div>
         <span>{peso(amt)}</span>
         <button onClick={() => openPay(kind, x)}>Pay</button>
-        <button onClick={() => confirm(`Alisin ang ${x.name}?`) && (kind === "bill" ? db.bills : db.debts).delete(x.id)}>
+        <button onClick={() => confirm(`Delete ${x.name}?`) && (kind === "bill" ? db.bills : db.debts).delete(x.id)}>
           Delete
         </button>
       </li>
@@ -345,13 +394,13 @@ function App() {
   }
 
   async function addWallet(name: string, initial: number) {
-    if (wallets.some((w) => w.name.toLowerCase() === name.toLowerCase())) return alert("May wallet na may pangalan na ito.");
+    if (wallets.some((w) => w.name.toLowerCase() === name.toLowerCase())) return alert("A wallet with this name already exists.");
     await db.wallets.add({ name, initial });
   }
 
   async function renameWallet(id: number, name: string) {
     if (wallets.some((w) => w.name.toLowerCase() === name.toLowerCase() && w.id !== id)) {
-      return alert("May wallet na may pangalan na ito.");
+      return alert("A wallet with this name already exists.");
     }
     await db.wallets.update(id, { name });
   }
@@ -360,7 +409,7 @@ function App() {
     const used =
       txs.some((t) => t.walletId === w.id || t.toWalletId === w.id) ||
       templates.some((t) => t.walletId === w.id);
-    if (used) return alert("May transaksyon o template sa wallet na ito.");
+    if (used) return alert("This wallet has transactions or templates.");
     await db.wallets.delete(w.id);
   }
 
@@ -370,28 +419,37 @@ function App() {
         <header>
           <small>Safe to spend</small>
           <h1 ref={headingRef} tabIndex={-1}>{peso(total - reserved)}</h1>
-          <p>Total {peso(total)} · nakalaan {peso(reserved)}</p>
+          <p>Total {peso(total)} · reserved {peso(reserved)}</p>
           <p className="payday-line">
             Next payday: {formatPayday(payday)}{" "}
             <button className="linky" onClick={() => switchTab("Settings")}>edit</button>
           </p>
         </header>
+      ) : tab === "Add" ? (
+        <header className="compact-header compact-banner">
+          <div className="banner-top">
+            <h1 ref={headingRef} tabIndex={-1}>Add</h1>
+            <div className="banner-safe">
+              <small>Safe to spend</small>
+              <b>{peso(total - reserved)}</b>
+            </div>
+          </div>
+          <p className="banner-sub">Total {peso(total)} · reserved {peso(reserved)}</p>
+        </header>
       ) : (
         <header className="compact-header">
           <h1 ref={headingRef} tabIndex={-1}>
-            {tab === "Add"
-              ? "Magdagdag"
-              : tab === "Bills"
-                ? "Bills at Utang"
-                : tab === "Settings"
-                  ? "Settings"
-                  : "History"}
+            {tab === "Bills"
+              ? "Bills & Debts"
+              : tab === "Settings"
+                ? "Settings"
+                : "History"}
           </h1>
         </header>
       )}
 
       {(tab === "Home" || tab === "Settings") && txs.length > 0 && Date.now() - lastBackup > 7 * 864e5 && (
-        <button className="warn" onClick={exportBackup}>Mag-backup na, i-tap dito</button>
+        <button className="warn" onClick={exportBackup}>Back up your data now, tap here</button>
       )}
 
       {tab === "Home" && (
@@ -406,54 +464,55 @@ function App() {
           </div>
 
           <div className="stats">
-            <div><small>Income buwan</small><b>{peso(income)}</b></div>
-            <div><small>Gasto buwan</small><b>{peso(expense)}</b></div>
-            <div><small>Net buwan</small><b>{peso(net)}</b></div>
+            <div><small>Monthly income</small><b>{peso(income)}</b></div>
+            <div><small>Monthly spending</small><b>{peso(expense)}</b></div>
+            <div><small>Monthly net</small><b>{peso(net)}</b></div>
           </div>
 
           <section className="card">
             <div className="card-head">
               <h2>Analytics</h2>
-              <span className="muted">{days}-araw na panahon</span>
+              <span className="muted">{days}-day period</span>
             </div>
             <div className="top-day">
-              <span className="tag">Pinakamalaking gasto</span>
+              <span className="tag">Highest spending day</span>
               {maxDay.total > 0 ? (
                 <>
                   <b>{peso(maxDay.total)}</b>
                   <small>
                     {maxDay.full}
                     <br />
-                    {maxDay.topCategory || "—"} · {maxDay.count} transaksyon
+                    {maxDay.topCategory || "None"} · {maxDay.count}{" "}
+                    {maxDay.count === 1 ? "transaction" : "transactions"}
                   </small>
                 </>
               ) : (
                 <>
-                  <b>—</b>
-                  <small>Wala pang gasto sa napiling panahon.</small>
+                  <b>None</b>
+                  <small>No spending in the selected period.</small>
                 </>
               )}
             </div>
             <DailyChart data={dayData} days={days} onDaysChange={setDays} format={peso} />
-            <h3>Kung saan nagagastos · itong buwan</h3>
-            {catSlices.length ? <CategoryDonut slices={catSlices} total={expense} format={peso} /> : <p className="empty">Wala pang gasto itong buwan.</p>}
+            <h3>Spending by category · this month</h3>
+            {catSlices.length ? <CategoryDonut slices={catSlices} total={expense} format={peso} /> : <p className="empty">No spending this month.</p>}
           </section>
 
           <section className="card">
             <div className="card-head">
               <h2>Due soon</h2>
-              <span className="muted">bago ang payday</span>
+              <span className="muted">before payday</span>
             </div>
             {dueList.length ? (
               <ul>{dueList}</ul>
             ) : (
-              <p className="empty">Walang bill/utang na nakalagay bago ang payday.</p>
+              <p className="empty">No bills or debts due before payday.</p>
             )}
           </section>
 
           <section className="card">
             <div className="card-head">
-              <h2>Bawat wallet</h2>
+              <h2>By wallet</h2>
               <span className="muted">{wallets.length}</span>
             </div>
             {walletStats.length ? (
@@ -461,9 +520,9 @@ function App() {
                 <thead>
                   <tr>
                     <th>Wallet</th>
-                    <th>Balanse</th>
+                    <th>Balance</th>
                     <th>Income</th>
-                    <th>Gasto</th>
+                    <th>Spending</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -478,13 +537,13 @@ function App() {
                 </tbody>
               </table>
             ) : (
-              <p className="empty">Walang wallet. Mag-add muna sa Settings.</p>
+              <p className="empty">No wallets yet. Add one in Settings.</p>
             )}
           </section>
 
           <h2>Recent</h2>
-          <ul>{txs.length ? txs.slice(0, 5).map(txRow) : <li className="empty">Wala pa. Idagdag ang unang transaksyon.</li>}</ul>
-          <button className="primary wide" onClick={() => setTab("Add")}>＋ Idagdag ang transaksyon</button>
+          <ul>{txs.length ? txs.slice(0, 5).map(txRow) : <li className="empty">No transactions yet. Add your first one.</li>}</ul>
+          <button className="primary wide" onClick={() => switchTab("Add")}>＋ Add transaction</button>
         </>
       )}
 
@@ -503,7 +562,7 @@ function App() {
                   </button>
                   <button
                     aria-label={`Delete ${t.name}`}
-                    onClick={() => confirm(`Alisin ang template na ${t.name}?`) && db.templates.delete(t.id)}
+                    onClick={() => confirm(`Delete template ${t.name}?`) && db.templates.delete(t.id)}
                   >
                     ×
                   </button>
@@ -514,13 +573,13 @@ function App() {
 
           {form.id && (
             <p className="muted">
-              Edit: {form.note || form.category || "Transaksyon"}{" "}
+              Edit: {form.note || form.category || "Transaction"}{" "}
               <button onClick={() => setForm({ type: "expense", key: Date.now() })}>Cancel</button>
             </p>
           )}
 
           {wallets.length === 0 ? (
-            <p className="warn">Walang wallet. Mag-add muna ng wallet sa Settings.</p>
+            <p className="warn">No wallets yet. Add one in Settings.</p>
           ) : (
             <form key={form.key} onSubmit={saveTx}>
               <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
@@ -534,14 +593,14 @@ function App() {
               {walletSelect("walletId", form.walletId)}
 
               {form.type === "transfer" ? (
-                <label>Lipat sa {walletSelect("toWalletId", form.toWalletId ?? wallets[1]?.id)}</label>
+                <label>To {walletSelect("toWalletId", form.toWalletId ?? wallets[1]?.id)}</label>
               ) : (
                 <select name="category" defaultValue={form.category || CATS[0]}>
                   {CATS.map((c) => <option key={c}>{c}</option>)}
                 </select>
               )}
 
-              <input name="note" placeholder="Pangalan o note" defaultValue={form.note} />
+              <input name="note" placeholder="Name or note" defaultValue={form.note} />
               <input name="fee" inputMode="decimal" placeholder="Fee (optional)" defaultValue={form.fee ? form.fee / 100 : ""} />
               <input name="date" type="date" required defaultValue={form.date || ymd()} />
 
@@ -575,15 +634,15 @@ function App() {
               e.currentTarget.reset();
             }}
           >
-            <input name="name" placeholder="Bill, hal. PLDT" required />
-            <input name="amount" inputMode="decimal" placeholder="Amount kada buwan" required />
+            <input name="name" placeholder="Bill, e.g. Internet" required />
+            <input name="amount" inputMode="decimal" placeholder="Monthly amount" required />
             <label>
-              Susunod na due <input name="due" type="date" required />
+              Next due date <input name="due" type="date" required />
             </label>
             <button className="primary">Add bill</button>
           </form>
 
-          <h2>Utang / hulugan</h2>
+          <h2>Debts / installments</h2>
           <ul>{open.map((d) => dueRow("debt", d))}</ul>
           <form
             onSubmit={async (e) => {
@@ -602,13 +661,13 @@ function App() {
               e.currentTarget.reset();
             }}
           >
-            <input name="name" placeholder="Hal. Shopee" required />
-            <input name="total" inputMode="decimal" placeholder="Kabuuang utang" required />
-            <input name="monthly" inputMode="decimal" placeholder="Hulog kada buwan" required />
+            <input name="name" placeholder="e.g. Credit card" required />
+            <input name="total" inputMode="decimal" placeholder="Total debt" required />
+            <input name="monthly" inputMode="decimal" placeholder="Monthly payment" required />
             <label>
-              Susunod na due <input name="due" type="date" required />
+              Next due date <input name="due" type="date" required />
             </label>
-            <button className="primary">Add utang</button>
+            <button className="primary">Add debt</button>
           </form>
         </>
       )}
@@ -627,7 +686,7 @@ function App() {
           onRenameWallet={renameWallet}
           onDeleteWallet={deleteWallet}
           onSaveBudget={async (category, amount) => {
-            if (amount <= 0) return alert("Lagyan ng positibong amount.");
+            if (amount <= 0) return alert("Enter a positive amount.");
             await upsertBudget(category, amount);
           }}
           onDeleteBudget={(id) => db.budgets.delete(id)}
@@ -644,7 +703,7 @@ function App() {
             <input placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} />
             <div className="row">
               <select value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type">
-                <option value="all">Lahat ng type</option>
+                <option value="all">All types</option>
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
                 <option value="transfer">Transfer</option>
@@ -654,40 +713,38 @@ function App() {
                 onChange={(e) => setWalletF(e.target.value === "all" ? "all" : Number(e.target.value))}
                 aria-label="Wallet"
               >
-                <option value="all">Lahat ng wallet</option>
+                <option value="all">All wallets</option>
                 {wallets.map((w) => (
                   <option key={w.id} value={w.id}>{w.name}</option>
                 ))}
               </select>
             </div>
-            <p className="muted small">{visible.length} transaksyon</p>
+            <p className="muted small">
+              {visible.length} {visible.length === 1 ? "transaction" : "transactions"}
+            </p>
           </div>
-          <ul>{visible.length ? visible.map(txRow) : <li className="empty">Wala ang nagmatch.</li>}</ul>
+          <ul>{visible.length ? visible.map(txRow) : <li className="empty">No matching transactions.</li>}</ul>
         </>
       )}
 
       <nav>
-        {[
-          { id: "Home", label: "Home", icon: "🏠" },
-          { id: "Add", label: "Add", icon: "＋" },
-          { id: "Bills", label: "Bills", icon: "🧾" },
-          { id: "Settings", label: "Settings", icon: "⚙️" },
-          { id: "History", label: "History", icon: "🕘" },
-        ].map((t) => (
+        {(["Home", "Add", "Bills", "Settings", "History"] as const).map((id) => (
           <button
-            key={t.id}
-            aria-current={tab === t.id}
-            onClick={() => switchTab(t.id)}
+            key={id}
+            aria-current={tab === id}
+            onClick={() => switchTab(id)}
           >
-            <span className="nav-ico" aria-hidden>{t.icon}</span>
-            <span>{t.label}</span>
+            <span className="nav-ico" aria-hidden="true">
+              <NavIcon name={id} />
+            </span>
+            <span>{id}</span>
           </button>
         ))}
       </nav>
 
       {payTarget && wallets.length > 0 && (
         <Modal
-          title={payTarget.kind === "bill" ? `Bayad: ${payTarget.item.name}` : `Bayad sa utang: ${payTarget.item.name}`}
+          title={payTarget.kind === "bill" ? `Pay bill: ${payTarget.item.name}` : `Pay debt: ${payTarget.item.name}`}
           onClose={() => {
             setPayTarget(null);
             setPayError("");
@@ -695,13 +752,13 @@ function App() {
         >
           {payTarget.kind === "debt" && (
             <p className="muted">
-              Natitira: {peso(payTarget.item.total - payTarget.item.paid)} · Hulog:{" "}
-              {peso(debtRemaining(payTarget.item))} · Hulog kada buwan: {peso(payTarget.item.monthly)}
+              Remaining: {peso(payTarget.item.total - payTarget.item.paid)} · Due now:{" "}
+              {peso(debtRemaining(payTarget.item))} · Monthly payment: {peso(payTarget.item.monthly)}
             </p>
           )}
           <form onSubmit={submitPay}>
             <label>
-              Magkano ang babayad
+              Payment amount
               <input
                 autoFocus
                 inputMode="decimal"
@@ -721,7 +778,7 @@ function App() {
             </select>
             {payError && <small className="expense">{payError}</small>}
             <div className="row">
-              <button className="primary">I-save ang bayad</button>
+              <button className="primary">Save payment</button>
               <button type="button" onClick={() => { setPayTarget(null); setPayError(""); }}>
                 Cancel
               </button>
@@ -731,14 +788,14 @@ function App() {
       )}
 
       {adjustWallet && (
-        <Modal title="I-adjust ang balanse" onClose={() => { setAdjustId(null); setAdjustError(""); }}>
+        <Modal title="Adjust balance" onClose={() => { setAdjustId(null); setAdjustError(""); }}>
           <form onSubmit={submitAdjust}>
             <p className="muted">
-              {adjustWallet.name}: kasalukuyan {peso(balance(adjustWallet, txs))}. Itago ang tunay na balanse ngayon.
+              {adjustWallet.name}: current {peso(balance(adjustWallet, txs))}. Enter the actual balance now.
             </p>
             <input
               inputMode="decimal"
-              placeholder="Bagong balance"
+              placeholder="New balance"
               value={adjustAmount}
               onChange={(e) => {
                 setAdjustAmount(e.target.value);
@@ -748,7 +805,7 @@ function App() {
             />
             {adjustError && <small className="expense">{adjustError}</small>}
             <div className="row">
-              <button className="primary">I-save</button>
+              <button className="primary">Save</button>
               <button type="button" onClick={() => { setAdjustId(null); setAdjustError(""); }}>
                 Cancel
               </button>
