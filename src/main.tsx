@@ -8,6 +8,7 @@ import {
 import { CATS, colorFor } from "./categories";
 import { DailyChart, CategoryDonut } from "./Charts";
 import { SettingsSection } from "./SettingsSection";
+import { CalendarSection } from "./CalendarSection";
 import "./styles.css";
 
 const formatPayday = (s: string) => {
@@ -15,7 +16,7 @@ const formatPayday = (s: string) => {
   return Number.isNaN(d.getTime()) ? s : d.toLocaleDateString("en-PH", { day: "numeric", month: "short", year: "numeric" });
 };
 
-function NavIcon({ name }: { name: "Home" | "Add" | "Bills" | "Settings" | "History" }) {
+function NavIcon({ name }: { name: "Home" | "Add" | "Bills" | "Calendar" | "Settings" | "History" }) {
   const props = {
     viewBox: "0 0 24 24",
     fill: "none",
@@ -44,6 +45,14 @@ function NavIcon({ name }: { name: "Home" | "Add" | "Bills" | "Settings" | "Hist
       <svg {...props}>
         <path d="M6 3h12a1 1 0 0 1 1 1v17l-2.5-1.75L14 21l-2-1.75L10 21l-2.5-1.75L5 21V4a1 1 0 0 1 1-1Z" />
         <path d="M9 8.5h6M9 12.5h6" />
+      </svg>
+    );
+  }
+  if (name === "Calendar") {
+    return (
+      <svg {...props}>
+        <rect x="3" y="4.5" width="18" height="16.5" rx="2" />
+        <path d="M8 2.5v4M16 2.5v4M3 9.5h18" />
       </svg>
     );
   }
@@ -441,9 +450,11 @@ function App() {
           <h1 ref={headingRef} tabIndex={-1}>
             {tab === "Bills"
               ? "Bills & Debts"
-              : tab === "Settings"
-                ? "Settings"
-                : "History"}
+              : tab === "Calendar"
+                ? "Calendar"
+                : tab === "Settings"
+                  ? "Settings"
+                  : "History"}
           </h1>
         </header>
       )}
@@ -672,6 +683,22 @@ function App() {
         </>
       )}
 
+      {tab === "Calendar" && (
+        <CalendarSection
+          txs={txs}
+          bills={bills}
+          debts={open}
+          wallets={wallets}
+          payday={payday}
+          onPay={openPay}
+          onEditTx={load}
+          onDeleteTx={(t) => {
+            const msg = t.link ? "Delete this payment? The due date will be restored." : "Delete this transaction?";
+            if (confirm(msg)) removeTx(t);
+          }}
+        />
+      )}
+
       {tab === "Settings" && (
         <SettingsSection
           key={settingsKey}
@@ -728,7 +755,7 @@ function App() {
       )}
 
       <nav>
-        {(["Home", "Add", "Bills", "Settings", "History"] as const).map((id) => (
+        {(["Home", "Add", "Bills", "Calendar", "History", "Settings"] as const).map((id) => (
           <button
             key={id}
             aria-current={tab === id}

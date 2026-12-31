@@ -126,6 +126,40 @@ input[type=file]{width:100%}
 .sheet{background:#fff;border-radius:12px;padding:16px;width:100%;max-width:420px;display:grid;gap:10px;box-shadow:0 12px 40px rgba(0,0,0,.3)}
 .sheet-head{display:flex;justify-content:space-between;align-items:center}
 .sheet form{display:grid;gap:10px}
+
+/* calendar */
+.cal-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:12px}
+.cal-title{display:flex;align-items:center;gap:8px}
+.cal-title h2{margin:0;font-size:1.05rem}
+.card .cal-nav{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:8px}
+.cal-nav svg{width:18px;height:18px;display:block}
+.card .cal-today-btn{padding:4px 10px;font-size:.74rem;border-radius:999px;font-weight:600;color:#0f4c3a}
+.cal-filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.card .cal-filters button{padding:7px 11px;font-size:.78rem;border-radius:999px;color:#3d574c}
+.card .cal-filters button.on{background:#0f4c3a;color:#fff;font-weight:600}
+.cal-wallet{width:100%;margin-bottom:12px}
+.cal-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:.72rem;color:#5b6f67;font-weight:600;margin-bottom:4px}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal-empty{min-height:44px}
+.card .cal-day{background:transparent;min-height:44px;padding:6px 2px;border-radius:10px;display:grid;justify-items:center;align-content:center;gap:4px;font-size:.85rem;font-weight:500}
+.card .cal-day.is-today{background:#e7efe9;color:#0f4c3a;font-weight:700}
+.card .cal-day.is-selected{background:#0f4c3a;color:#fff;font-weight:700}
+.cal-dots{display:flex;gap:3px;min-height:5px;align-items:center}
+.cal-dots i,.cal-legend i{width:5px;height:5px;border-radius:50%;display:block}
+.dot-expense{background:#b3261e}
+.dot-income{background:#12733f}
+.dot-transfer{background:#5b6f67}
+.dot-due{background:#d99b1e}
+.cal-day.is-selected .dot-expense{background:#ffb4ab}
+.cal-day.is-selected .dot-income{background:#8ce99a}
+.cal-day.is-selected .dot-transfer{background:#dbe7e0}
+.cal-day.is-selected .dot-due{background:#ffd479}
+.cal-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:12px;font-size:.75rem;color:#5b6f67}
+.cal-legend span{display:inline-flex;align-items:center;gap:5px}
+.cal-group{margin-top:12px}
+.cal-group h3{font-size:.8rem;text-transform:uppercase;letter-spacing:.04em;color:#5b6f67;margin:0 0 6px}
+.cal-payday{background:#fff8e6;border-radius:10px;padding:10px 12px;display:grid;gap:2px;margin:8px 0}
+
 @media(max-width:420px){
   .grid{grid-template-columns:1fr 1fr}
   .col small{font-size:.55rem}
