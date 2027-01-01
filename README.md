@@ -44,14 +44,13 @@ Kung test sa production build sa computer: `npm run preview` (default port 4173)
 Ang Home ay ang dashboard:
 
 - **Safe to spend** sa itaas: total minus bills/utang na due bago ang payday.
-- **Stats buwan**: income, gasto, at net.
-- **Analytics** card:
-  - **Pinakamalaking gasto**: ang exact araw na may pinakamalaking gasto sa napiling panahon, ang amount, top category, at bilang ng transaksyon.
-  - **Gasto kada araw**: bar chart ng 7 o 30 daan; ang pinakamalaking araw ay nakalagay sa ginto. I-toggle ang 7 d / 30 d.
-  - **Kung saan nagagastos · itong buwan**: donut chart ayon sa kategorya, may legend at percent.
-- **Due soon**: bill/utang na bago ang payday, na may Pay/Delete.
-- **Bawat wallet**: balance, income, at gasto kada wallet.
-- **Recent**: ang pinaka-huling 5 transaksyon; may Edit/Delete.
+- **Stats buwan**: In, Out, at Net.
+- **Due soon**: bill/utang na bago ang payday, na may Pay/Delete (kapag may due lang).
+- **Analytics** card (laging nakikita kapag may transactions):
+  - **Top day**: ang araw na may pinakamalaking gasto sa napiling panahon, ang amount, top category, at bilang ng transaksyon.
+  - **Gasto kada araw**: bar chart ng 7 o 30 araw; ang pinakamalaking araw ay nakalagay sa ginto. I-toggle ang 7 d / 30 d.
+  - **By category**: donut chart ng gastos ngayong buwan ayon sa kategorya, may legend at percent.
+- **Recent**: nasa pinaka-baba ng dashboard; ang pinaka-huling 5 transaksyon na may Edit/Delete, at pwedeng i-hide/show.
 - Ang data ay nasa browser lang; walang cloud sync.
 
 ## Settings
