@@ -60,9 +60,20 @@ Ang Settings tab ay namahala ng lahat ng management:
 
 - **Payday / next sahod** — date na ginagamit sa safe-to-spend; kung past, awtomatikong roll forward.
 - **Mga wallet** — idagdag (may simula sa balance), rename, at burahin. Hindi mabura ang wallet na may transaksyon/template ("may history").
-- **Budgets kada buwan** — limit kada kategorya, progress bar, pwede pa/sobra, update, at burahin.
+- **Budgets kada buwan** — limit kada expense category, progress bar, pwede pa/sobra, update, at burahin.
 - **Data at backup** — Export JSON/CSV, Import JSON (papalitan ang lahat), at **Erase lahat ng data** (two-step confirm; bagong 4 wallets na zero).
-- **Tungkol** — bersyon at paano naka-store ang data.
+- **Tungkol** — bersyon, **Check for updates**, **Version history** (buong changelog), at paano naka-store ang data.
+
+## Version history at update review
+
+- Ang app ay may **changelog** sa `src/changelog.json` (pinaka-bago sa taas). Ang `APP_VERSION` ay galing dito.
+- Kapag may bagong deploy, hindi awtomatikong nag-reload ang app. Lalabas ang **"Update available"** modal na may release notes mula sa `/changelog.json`, at may dalawang choice:
+  - **Update now** — i-a-activate ang bagong service worker at mag-reload sa bagong version.
+  - **Update later** — magsasara ang modal; may maliit na banner sa baba ("New version available · Review update") na pwedeng i-tap anytime.
+- Pagkatapos mag-update, may **"What's new"** modal isang beses para sa bagong version.
+- Sa Settings > About, may **Check for updates** (manual check) at **Version history** (list ng lahat ng releases).
+- Ang update check ay automatic tuwing bubukas ang app, kada ~30 minuto, at kapag bumabalik sa tab (throttled ~5 min).
+- Paalala: ang mga naka-1.2.0 pababa ay auto-update pa rin papunta sa 1.3.0 (dating autoUpdate config). Ang Update now / Update later prompt ay active simula 1.3.0 pataas.
 
 Ang Add, Bills, at History tabs ay para sa transaksyon at bills/utang; ang Settings ay para sa management at data.
 
@@ -85,7 +96,8 @@ Ang Add, Bills, at History tabs ay para sa transaksyon at bills/utang; ang Setti
 
 ## Mga dapat check (test checklist)
 
-1. **Add expense**: Add > 250, Pagkain, "Lunch" > Save. Cash ay -250, "Gasto buwan" 250, nasa Recent/History.
+1. **Add expense**: Add > 250, Food, "Lunch" > Save. Cash ay -250, "Gasto buwan" 250, nasa Recent/History.
+1b. **Categories**: sa Add, Expense lang ang makikita sa category list (Food, Transport, Mobile Load, School, Bills, Debt, Other). Pag Income, Salary / Allowance / Other lang. Sa Settings > Budgets, expense categories lang din.
 2. **Income at transfer**: magdagdag ng income (hal. 1000 Sahod) at transfer GCash <- Cash. Check ang balances at ang transfer ay hindi double-counted.
 3. **Edit**: History > Edit sa Lunch, palitan ang 250 sa 350, Update. Check ang History/analytics.
 4. **Delete**: History > Delete isang transaction. Kung linked bill/debt payment, mabura lang kung pinaka-huling bayad; kung may bayad pang kasunod, hindi ang Delete button.
@@ -100,7 +112,8 @@ Ang Add, Bills, at History tabs ay para sa transaksyon at bills/utang; ang Setti
 13. **Erase all**: Settings > Data at backup > Erase lahat ng data > Kluturin lahat. Dapat maging 4 wallets na zero, 0 transactions/bills/debts/budgets, at ₱0.00 ang header. (I-backup muna kung gusto mo ng data.)
 14. **PWA/offline**: `npm run build && npm run preview`, i-open, i-install sa phone (o DevTools > Application > Service Workers), offline reload, at check na bukas at may data.
 15. **Mobile layout**: sa phone o narrow window, check ang bottom nav (5 tabs), modal, settings sections, at na hindi nag-overflow.
-16. **History filters**: search, type filter, wallet filter; check ang bilang at ang rows. Ang backup/import ay nasa Settings na, hindi sa History.
+16. **History filters**: search, type filter, wallet filter, period filter; check ang bilang at ang rows. Ang backup/import ay nasa Settings na, hindi sa History.
+17. **Update prompt**: `npm run build && npm run preview`, i-open. Habang bukas, i-edit ang isang entry sa `src/changelog.json` (o ibang UI text), i-run ulit ang `npm run build`, tapos i-reload/i-wait ang preview: dapat lumabas ang "Update available" modal na may notes. Test ang **Update later** (banner) at **Update now** (reload + "What's new" modal). Pwede rin i-check ang Settings > About > Check for updates / Version history.
 
 ## Mga dapat malaman / limits
 
@@ -117,12 +130,19 @@ Ang Add, Bills, at History tabs ay para sa transaksyon at bills/utang; ang Setti
 ## Files
 
 - `src/main.tsx` — app shell, Add/Bills/History, analytics data, handlers, modals
-- `src/settings.tsx` — Settings screen (payday, wallets, budgets, data/erase)
-- `src/charts.tsx` — daily bar chart (7/30) at category donut
-- `src/categories.ts` — category list at colors
+- `src/SettingsSection.tsx` — Settings screen (payday, wallets, budgets, data/erase, about/updates)
+- `src/Charts.tsx` — daily bar chart (7/30) at category donut
+- `src/CalendarSection.tsx` — calendar view
+- `src/categories.ts` — expense/income category lists at colors
+- `src/changelog.json` — release notes / version history (single source of truth)
+- `src/changelog.ts` — changelog helpers (`APP_VERSION`, `changesSince`, dates)
+- `src/useAppUpdate.ts` — PWA update detection, review info, check-for-updates
+- `src/UpdatePrompt.tsx` — update banner, review modal, What's new modal, offline toast
+- `src/ChangelogView.tsx` — shared changelog list (modal at Settings)
+- `src/Modal.tsx` — shared modal (Escape key, focus management)
 - `src/db.ts` — Dexie schema, business logic, resetAll, CSV/backup helpers
-- `src/style.css` — styling (mobile-first)
+- `src/styles.css` — styling (mobile-first)
 - `public/icon-*.png` — PWA icons
 - `dist/` — production build (gitignored)
 
-Version 1.2.0 — dashboard analytics (top day, 7/30 chart, category donut), Settings with wallets/budgets/data, erase-all, at UI cleanup.
+Version 1.3.0 — update review (Update now / Update later), version history at Check for updates sa Settings, hiwalay na expense/income categories, segmented type selector, inline errors, toast feedback, at tap-target/empty-state polish.
