@@ -482,7 +482,7 @@ function App() {
           {wallets.length === 0 ? (
             <section className="card onboarding">
               <h2>Welcome!</h2>
-              <p className="muted small">Wala ka pang wallet. Magdagdag ng unang wallet mo para makapagsimula.</p>
+              <p className="muted small">You have no wallets yet. Add your first wallet to get started.</p>
               <button className="primary wide" onClick={() => switchTab("Settings")}>
                 Add your first wallet
               </button>
