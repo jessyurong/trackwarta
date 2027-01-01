@@ -26,6 +26,12 @@ db.on("populate", async () => {
 });
 
 export const peso = (c: number) => "₱" + (c / 100).toLocaleString("en-PH", { minimumFractionDigits: 2 });
+export const pesoShort = (c: number) =>
+  "₱" +
+  (c / 100).toLocaleString("en-PH", {
+    minimumFractionDigits: c % 100 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  });
 export const cents = (v: any) => Math.round(Number(String(v ?? "").replace(/,/g, "")) * 100) || 0;
 export const ymd = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
