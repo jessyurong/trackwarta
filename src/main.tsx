@@ -179,6 +179,7 @@ function App() {
     return {
       key,
       full: d.toLocaleDateString("en-PH", { weekday: "long", day: "numeric", month: "long", year: "numeric" }),
+      compactDate: d.toLocaleDateString("en-PH", { day: "numeric", month: "short" }),
       short: String(d.getDate()),
       total,
       topCategory,
@@ -528,17 +529,15 @@ function App() {
                 {maxDay.total > 0 ? (
                   <>
                     <b>{pesoShort(maxDay.total)}</b>
-                    <small>
-                      {maxDay.full}
-                      <br />
-                      {maxDay.topCategory || "None"} · {maxDay.count}{" "}
-                      {maxDay.count === 1 ? "transaction" : "transactions"}
+                    <small title={maxDay.full}>
+                      {maxDay.compactDate} · {maxDay.topCategory || "None"} · {maxDay.count}{" "}
+                      {maxDay.count === 1 ? "tx" : "txs"}
                     </small>
                   </>
                 ) : (
                   <>
                     <b>None</b>
-                    <small>No spending in the selected period.</small>
+                    <small>No spending in the period.</small>
                   </>
                 )}
               </div>
