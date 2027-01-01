@@ -39,8 +39,8 @@ export function UpdatePrompt({ update }: Props) {
         >
           <p className="muted small">
             {review
-              ? "Narito ang mga pagbabago bago ka mag-update. Hindi mababago ang data mo."
-              : "May bagong version ng app. Kinukuha ang release notes…"}
+              ? "Review the changes before updating. Your data will not be affected."
+              : "A new version of the app is available. Fetching release notes…"}
           </p>
           {review ? (
             <ChangelogList entries={review.entries} />
@@ -65,7 +65,7 @@ export function UpdatePrompt({ update }: Props) {
 
       {whatsNew && (
         <Modal title={`What's new in v${whatsNew[0]?.version}`} onClose={dismissWhatsNew}>
-          <p className="muted small">Salamat sa pag-update! Ito ang mga bago:</p>
+          <p className="muted small">Thanks for updating! Here&apos;s what&apos;s new:</p>
           <ChangelogList entries={whatsNew} />
           <div className="row">
             <button type="button" className="primary" onClick={dismissWhatsNew}>
