@@ -111,7 +111,7 @@ function App() {
   const [settingsKey, setSettingsKey] = useState(0);
   const [form, setForm] = useState<any>({ type: "expense", key: 0 });
   const [formError, setFormError] = useState("");
-  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showRecent, setShowRecent] = useState(true);
   const [showBillForm, setShowBillForm] = useState(false);
   const [showDebtForm, setShowDebtForm] = useState(false);
   const [q, setQ] = useState("");
@@ -518,50 +518,54 @@ function App() {
             </section>
           )}
 
-          <h2>Recent</h2>
-          <ul>{txs.length ? txs.slice(0, 5).map(txRow) : <li className="empty">No transactions yet. Tap Add to start.</li>}</ul>
-
           {txs.length > 0 && (
-            <>
+            <section className="card" id="analytics-card">
+              <div className="card-head">
+                <h2>Analytics</h2>
+              </div>
+              <div className="top-day">
+                <span className="tag">Top day</span>
+                {maxDay.total > 0 ? (
+                  <>
+                    <b>{pesoShort(maxDay.total)}</b>
+                    <small>
+                      {maxDay.full}
+                      <br />
+                      {maxDay.topCategory || "None"} · {maxDay.count}{" "}
+                      {maxDay.count === 1 ? "transaction" : "transactions"}
+                    </small>
+                  </>
+                ) : (
+                  <>
+                    <b>None</b>
+                    <small>No spending in the selected period.</small>
+                  </>
+                )}
+              </div>
+              <DailyChart data={dayData} days={days} onDaysChange={setDays} format={pesoShort} />
+              <h3>By category</h3>
+              {catSlices.length ? <CategoryDonut slices={catSlices} total={expense} format={pesoShort} /> : <p className="empty">No spending this month.</p>}
+            </section>
+          )}
+
+          <div className="section-head">
+            <h2>Recent</h2>
+            {txs.length > 0 && (
               <button
                 type="button"
-                className="analytics-toggle"
-                onClick={() => setShowAnalytics((v) => !v)}
-                aria-expanded={showAnalytics}
-                aria-controls="analytics-card"
+                className="text-btn"
+                onClick={() => setShowRecent((v) => !v)}
+                aria-expanded={showRecent}
+                aria-controls="recent-list"
               >
-                {showAnalytics ? "Hide analytics" : "Show analytics"}
+                {showRecent ? "Hide" : "Show"}
               </button>
-              {showAnalytics && (
-                <section className="card" id="analytics-card">
-                  <div className="card-head">
-                    <h2>Analytics</h2>
-                  </div>
-                  <div className="top-day">
-                    <span className="tag">Top day</span>
-                    {maxDay.total > 0 ? (
-                      <>
-                        <b>{pesoShort(maxDay.total)}</b>
-                        <small>
-                          {maxDay.full}
-                          <br />
-                          {maxDay.topCategory || "None"} · {maxDay.count}{" "}
-                          {maxDay.count === 1 ? "transaction" : "transactions"}
-                        </small>
-                      </>
-                    ) : (
-                      <>
-                        <b>None</b>
-                        <small>No spending in the selected period.</small>
-                      </>
-                    )}
-                  </div>
-                  <DailyChart data={dayData} days={days} onDaysChange={setDays} format={pesoShort} />
-                  <h3>By category</h3>
-                  {catSlices.length ? <CategoryDonut slices={catSlices} total={expense} format={pesoShort} /> : <p className="empty">No spending this month.</p>}
-                </section>
-              )}
-            </>
+            )}
+          </div>
+          {(showRecent || txs.length === 0) && (
+            <ul id="recent-list">
+              {txs.length ? txs.slice(0, 5).map(txRow) : <li className="empty">No transactions yet. Tap Add to start.</li>}
+            </ul>
           )}
         </>
       )}
