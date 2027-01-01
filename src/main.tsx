@@ -1,14 +1,17 @@
-import { useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { useLiveQuery } from "dexie-react-hooks";
 import {
-  db, peso, cents, ymd, balance, dueNow, debtRemaining, payBill, payDebt, removeTx,
+  db, peso, pesoShort, cents, ymd, balance, dueNow, debtRemaining, payBill, payDebt, removeTx,
   importData, nextPayday, defaultPayday, resetAll, upsertBudget, toCsv, downloadFile,
 } from "./db";
-import { CATS, colorFor } from "./categories";
+import { catsFor, colorFor } from "./categories";
 import { DailyChart, CategoryDonut } from "./Charts";
+import { Modal } from "./Modal";
 import { SettingsSection } from "./SettingsSection";
 import { CalendarSection } from "./CalendarSection";
+import { UpdatePrompt } from "./UpdatePrompt";
+import { useAppUpdate } from "./useAppUpdate";
 import "./styles.css";
 
 const formatPayday = (s: string) => {
@@ -73,20 +76,6 @@ function NavIcon({ name }: { name: "Home" | "Add" | "Bills" | "Calendar" | "Sett
   );
 }
 
-function Modal({ title, children, onClose }: { title: string; children: ReactNode; onClose: () => void }) {
-  return (
-    <div className="modal" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="sheet" role="dialog" aria-modal="true" aria-label={title}>
-        <div className="sheet-head">
-          <b>{title}</b>
-          <button type="button" className="icon" onClick={onClose} aria-label="Close">×</button>
-        </div>
-        {children}
-      </div>
-    </div>
-  );
-}
-
 function App() {
   const data = useLiveQuery(async () => ({
     wallets: await db.wallets.toArray(),
@@ -99,9 +88,21 @@ function App() {
 
   const [tab, setTab] = useState("Home");
   const headingRef = useRef<HTMLHeadingElement>(null);
+  const update = useAppUpdate();
+
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  function showToast(msg: string) {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600);
+  }
 
   function switchTab(nextTab: string) {
-    if (nextTab === "Add") setForm({ type: "expense", key: Date.now() });
+    if (nextTab === "Add") {
+      setForm({ type: "expense", key: Date.now() });
+      setFormError("");
+    }
     setTab(nextTab);
     window.scrollTo(0, 0);
     requestAnimationFrame(() => headingRef.current?.focus());
@@ -109,9 +110,15 @@ function App() {
   const [days, setDays] = useState(7);
   const [settingsKey, setSettingsKey] = useState(0);
   const [form, setForm] = useState<any>({ type: "expense", key: 0 });
+  const [formError, setFormError] = useState("");
+  const [showAnalytics, setShowAnalytics] = useState(false);
+  const [showBillForm, setShowBillForm] = useState(false);
+  const [showDebtForm, setShowDebtForm] = useState(false);
   const [q, setQ] = useState("");
   const [typeF, setTypeF] = useState("all");
   const [walletF, setWalletF] = useState<number | "all">("all");
+  const [periodF, setPeriodF] = useState("all");
+  const [filtersOpen, setFiltersOpen] = useState(false);
 
   const [payTarget, setPayTarget] = useState<any>(null);
   const [payAmount, setPayAmount] = useState("");
@@ -131,7 +138,7 @@ function App() {
     return s ? nextPayday(s) : defaultPayday();
   });
 
-  if (!data) return <p>Loading…</p>;
+  if (!data) return <p className="loading">Loading…</p>;
   const { wallets, txs, templates, bills, debts, budgets } = data;
 
   const wName = (id: number) => wallets.find((w) => w.id === id)?.name ?? "?";
@@ -152,14 +159,6 @@ function App() {
     if (t.type !== "expense") continue;
     spentByCat.set(t.category, (spentByCat.get(t.category) || 0) + t.amount + (t.fee || 0));
   }
-
-  const walletStats = wallets.map((w) => {
-    const inc = txs.filter((t) => t.type === "income" && t.walletId === w.id)
-      .reduce((s, t) => s + t.amount - (t.fee || 0), 0);
-    const exp = txs.filter((t) => t.type === "expense" && t.walletId === w.id)
-      .reduce((s, t) => s + t.amount + (t.fee || 0), 0);
-    return { ...w, income: inc, expense: exp, balance: balance(w, txs) };
-  });
 
   const catSlices = [...spentByCat.entries()]
     .sort((a, b) => b[1] - a[1])
@@ -188,13 +187,21 @@ function App() {
   });
   const maxDay = dayData.reduce((m, d) => (d.total > m.total ? d : m), dayData[0]);
 
+  const today = ymd();
   const visible = txs.filter((t) => {
     const hay = `${t.note} ${t.category} ${t.date} ${wName(t.walletId)} ${t.toWalletId ? wName(t.toWalletId) : ""}`.toLowerCase();
     const okQ = hay.includes(q.trim().toLowerCase());
     const okT = typeF === "all" || t.type === typeF;
     const okW = walletF === "all" || t.walletId === walletF || t.toWalletId === walletF;
-    return okQ && okT && okW;
+    const okP =
+      periodF === "all" ||
+      (periodF === "month" && t.date.startsWith(prefix)) ||
+      (periodF === "year" && t.date.startsWith(today.slice(0, 4))) ||
+      (periodF === "30d" && t.date >= ymd(new Date(Date.now() - 29 * 864e5)));
+    return okQ && okT && okW && okP;
   });
+  const activeFilterCount =
+    (typeF !== "all" ? 1 : 0) + (walletF !== "all" ? 1 : 0) + (periodF !== "all" ? 1 : 0);
 
   const lastBackup = Number(localStorage.getItem("lastBackup") || 0);
   const walletSelect = (name: string, value?: number) => (
@@ -205,6 +212,7 @@ function App() {
 
   const load = (v: any) => {
     setForm({ ...v, key: Date.now() });
+    setFormError("");
     setTab("Add");
     window.scrollTo(0, 0);
     requestAnimationFrame(() => headingRef.current?.focus());
@@ -215,6 +223,7 @@ function App() {
     const now = Date.now();
     if (busyRef.current || now - lastSubmitRef.current < SUBMIT_GUARD_MS) return;
     busyRef.current = true;
+    setFormError("");
     try {
       const f = new FormData(e.currentTarget);
       const amount = cents(f.get("amount"));
@@ -230,9 +239,9 @@ function App() {
       if (form.type === "transfer") t.toWalletId = f.get("toWalletId") ? Number(f.get("toWalletId")) : undefined;
       else delete t.toWalletId;
 
-      if (amount <= 0) return alert("Enter a valid amount.");
-      if (wallets.length === 0) return alert("Add a wallet first.");
-      if (t.type === "transfer" && t.walletId === t.toWalletId) return alert("Choose different wallets.");
+      if (amount <= 0) return setFormError("Enter a valid amount.");
+      if (wallets.length === 0) return setFormError("Add a wallet first.");
+      if (t.type === "transfer" && t.walletId === t.toWalletId) return setFormError("Choose different wallets.");
 
       if (form.id) await db.transactions.put({ ...t, id: form.id });
       else await db.transactions.add(t);
@@ -241,11 +250,19 @@ function App() {
         await db.templates.add({ name: t.note || t.category || "Template", amount, category: t.category, walletId: t.walletId, useCount: 0 });
       }
       lastSubmitRef.current = Date.now();
+      showToast(form.id ? "Transaction updated" : "Transaction saved");
       setForm({ type: "expense", key: Date.now() });
       setTab("Home");
     } finally {
       busyRef.current = false;
     }
+  }
+
+  async function handleRemoveTx(t: any) {
+    const msg = t.link ? "Delete this payment? The due date will be restored." : "Delete this transaction?";
+    if (!confirm(msg)) return;
+    await removeTx(t);
+    showToast("Transaction deleted");
   }
 
   function openPay(kind: "bill" | "debt", item: any) {
@@ -273,6 +290,7 @@ function App() {
         setPayTarget(null);
         setPayAmount("");
         setPayError("");
+        showToast("Payment saved");
       } catch (err: any) {
         setPayError(err?.message || "Could not save. Check the amount and wallet.");
       }
@@ -305,6 +323,7 @@ function App() {
     setAdjustId(null);
     setAdjustAmount("");
     setAdjustError("");
+    showToast("Balance updated");
   }
 
   const txRow = (t: any) => {
@@ -331,14 +350,7 @@ function App() {
         </span>
         {!t.link && <button onClick={() => load(t)}>Edit</button>}
         {(!t.link || !later) && (
-          <button
-            onClick={() => {
-              const msg = t.link ? "Delete this payment? The due date will be restored." : "Delete this transaction?";
-              if (confirm(msg)) removeTx(t);
-            }}
-          >
-            Delete
-          </button>
+          <button onClick={() => handleRemoveTx(t)}>Delete</button>
         )}
       </li>
     );
@@ -372,6 +384,8 @@ function App() {
   ];
 
   const adjustWallet = adjustId != null ? wallets.find((w) => w.id === adjustId) : null;
+  const addCats = catsFor(form.type);
+  const addCatDefault = addCats.includes(form.category) ? form.category : addCats[0];
 
   function exportBackup() {
     const backup = { wallets, transactions: txs, templates, bills, debts, budgets };
@@ -427,12 +441,11 @@ function App() {
       {tab === "Home" ? (
         <header>
           <small>Safe to spend</small>
-          <h1 ref={headingRef} tabIndex={-1}>{peso(total - reserved)}</h1>
-          <p>Total {peso(total)} · reserved {peso(reserved)}</p>
-          <p className="payday-line">
-            Next payday: {formatPayday(payday)}{" "}
-            <button className="linky" onClick={() => switchTab("Settings")}>edit</button>
-          </p>
+          <h1 ref={headingRef} tabIndex={-1}>{pesoShort(total - reserved)}</h1>
+          <p>Total {pesoShort(total)} · reserved {pesoShort(reserved)}</p>
+          <button type="button" className="payday-chip" onClick={() => switchTab("Settings")}>
+            Payday {formatPayday(payday)} <span aria-hidden="true">›</span>
+          </button>
         </header>
       ) : tab === "Add" ? (
         <header className="compact-header compact-banner">
@@ -440,10 +453,10 @@ function App() {
             <h1 ref={headingRef} tabIndex={-1}>Add</h1>
             <div className="banner-safe">
               <small>Safe to spend</small>
-              <b>{peso(total - reserved)}</b>
+              <b>{pesoShort(total - reserved)}</b>
             </div>
           </div>
-          <p className="banner-sub">Total {peso(total)} · reserved {peso(reserved)}</p>
+          <p className="banner-sub">Total {pesoShort(total)} · reserved {pesoShort(reserved)}</p>
         </header>
       ) : (
         <header className="compact-header">
@@ -465,96 +478,91 @@ function App() {
 
       {tab === "Home" && (
         <>
-          <div className="grid">
-            {wallets.map((w) => (
-              <button key={w.id} onClick={() => openAdjust(w.id)}>
-                <small>{w.name}</small>
-                <b>{peso(balance(w, txs))}</b>
+          {wallets.length === 0 ? (
+            <section className="card onboarding">
+              <h2>Welcome!</h2>
+              <p className="muted small">Wala ka pang wallet. Magdagdag ng unang wallet mo para makapagsimula.</p>
+              <button className="primary wide" onClick={() => switchTab("Settings")}>
+                Add your first wallet
               </button>
-            ))}
-          </div>
+            </section>
+          ) : (
+            <>
+              <div className="grid">
+                {wallets.map((w) => (
+                  <button key={w.id} onClick={() => openAdjust(w.id)}>
+                    <small>{w.name}</small>
+                    <b>{pesoShort(balance(w, txs))}</b>
+                  </button>
+                ))}
+              </div>
+              <p className="muted small wallet-hint">Tap a wallet to adjust its balance.</p>
+            </>
+          )}
 
-          <div className="stats">
-            <div><small>Monthly income</small><b>{peso(income)}</b></div>
-            <div><small>Monthly spending</small><b>{peso(expense)}</b></div>
-            <div><small>Monthly net</small><b>{peso(net)}</b></div>
-          </div>
+          {txs.length > 0 && (
+            <div className="stats">
+              <div><small>In</small><b>{pesoShort(income)}</b></div>
+              <div><small>Out</small><b>{pesoShort(expense)}</b></div>
+              <div><small>Net</small><b className={net > 0 ? "income" : net < 0 ? "expense" : ""}>{pesoShort(net)}</b></div>
+            </div>
+          )}
 
-          <section className="card">
-            <div className="card-head">
-              <h2>Analytics</h2>
-              <span className="muted">{days}-day period</span>
-            </div>
-            <div className="top-day">
-              <span className="tag">Highest spending day</span>
-              {maxDay.total > 0 ? (
-                <>
-                  <b>{peso(maxDay.total)}</b>
-                  <small>
-                    {maxDay.full}
-                    <br />
-                    {maxDay.topCategory || "None"} · {maxDay.count}{" "}
-                    {maxDay.count === 1 ? "transaction" : "transactions"}
-                  </small>
-                </>
-              ) : (
-                <>
-                  <b>None</b>
-                  <small>No spending in the selected period.</small>
-                </>
-              )}
-            </div>
-            <DailyChart data={dayData} days={days} onDaysChange={setDays} format={peso} />
-            <h3>Spending by category · this month</h3>
-            {catSlices.length ? <CategoryDonut slices={catSlices} total={expense} format={peso} /> : <p className="empty">No spending this month.</p>}
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2>Due soon</h2>
-              <span className="muted">before payday</span>
-            </div>
-            {dueList.length ? (
+          {dueList.length > 0 && (
+            <section className="card">
+              <div className="card-head">
+                <h2>Due soon</h2>
+                <span className="muted">before payday</span>
+              </div>
               <ul>{dueList}</ul>
-            ) : (
-              <p className="empty">No bills or debts due before payday.</p>
-            )}
-          </section>
-
-          <section className="card">
-            <div className="card-head">
-              <h2>By wallet</h2>
-              <span className="muted">{wallets.length}</span>
-            </div>
-            {walletStats.length ? (
-              <table>
-                <thead>
-                  <tr>
-                    <th>Wallet</th>
-                    <th>Balance</th>
-                    <th>Income</th>
-                    <th>Spending</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {walletStats.map((w) => (
-                    <tr key={w.id}>
-                      <td>{w.name}</td>
-                      <td>{peso(w.balance)}</td>
-                      <td>{peso(w.income)}</td>
-                      <td>{peso(w.expense)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            ) : (
-              <p className="empty">No wallets yet. Add one in Settings.</p>
-            )}
-          </section>
+            </section>
+          )}
 
           <h2>Recent</h2>
-          <ul>{txs.length ? txs.slice(0, 5).map(txRow) : <li className="empty">No transactions yet. Add your first one.</li>}</ul>
-          <button className="primary wide" onClick={() => switchTab("Add")}>＋ Add transaction</button>
+          <ul>{txs.length ? txs.slice(0, 5).map(txRow) : <li className="empty">No transactions yet. Tap Add to start.</li>}</ul>
+
+          {txs.length > 0 && (
+            <>
+              <button
+                type="button"
+                className="analytics-toggle"
+                onClick={() => setShowAnalytics((v) => !v)}
+                aria-expanded={showAnalytics}
+                aria-controls="analytics-card"
+              >
+                {showAnalytics ? "Hide analytics" : "Show analytics"}
+              </button>
+              {showAnalytics && (
+                <section className="card" id="analytics-card">
+                  <div className="card-head">
+                    <h2>Analytics</h2>
+                  </div>
+                  <div className="top-day">
+                    <span className="tag">Top day</span>
+                    {maxDay.total > 0 ? (
+                      <>
+                        <b>{pesoShort(maxDay.total)}</b>
+                        <small>
+                          {maxDay.full}
+                          <br />
+                          {maxDay.topCategory || "None"} · {maxDay.count}{" "}
+                          {maxDay.count === 1 ? "transaction" : "transactions"}
+                        </small>
+                      </>
+                    ) : (
+                      <>
+                        <b>None</b>
+                        <small>No spending in the selected period.</small>
+                      </>
+                    )}
+                  </div>
+                  <DailyChart data={dayData} days={days} onDaysChange={setDays} format={pesoShort} />
+                  <h3>By category</h3>
+                  {catSlices.length ? <CategoryDonut slices={catSlices} total={expense} format={pesoShort} /> : <p className="empty">No spending this month.</p>}
+                </section>
+              )}
+            </>
+          )}
         </>
       )}
 
@@ -583,31 +591,60 @@ function App() {
           )}
 
           {form.id && (
-            <p className="muted">
-              Edit: {form.note || form.category || "Transaction"}{" "}
-              <button onClick={() => setForm({ type: "expense", key: Date.now() })}>Cancel</button>
-            </p>
+            <div className="edit-banner" role="status">
+              <span>
+                Editing: {form.note || form.category || "Transaction"}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  setForm({ type: "expense", key: Date.now() });
+                  setFormError("");
+                }}
+              >
+                Cancel
+              </button>
+            </div>
           )}
 
           {wallets.length === 0 ? (
             <p className="warn">No wallets yet. Add one in Settings.</p>
           ) : (
             <form key={form.key} onSubmit={saveTx}>
-              <select value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })}>
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-                <option value="transfer">Transfer</option>
-              </select>
+              <div className="form-seg" role="group" aria-label="Transaction type">
+                {(["expense", "income", "transfer"] as const).map((t) => (
+                  <button
+                    type="button"
+                    key={t}
+                    data-type={t}
+                    aria-pressed={form.type === t}
+                    className={form.type === t ? "on" : ""}
+                    onClick={() => {
+                      setForm({ ...form, type: t, category: undefined });
+                      setFormError("");
+                    }}
+                  >
+                    {t === "expense" ? "Expense" : t === "income" ? "Income" : "Transfer"}
+                  </button>
+                ))}
+              </div>
 
-              <input name="amount" inputMode="decimal" placeholder="Amount" required defaultValue={form.amount ? form.amount / 100 : ""} />
+              <input
+                name="amount"
+                inputMode="decimal"
+                placeholder="Amount (₱)"
+                aria-label="Amount"
+                required
+                defaultValue={form.amount ? form.amount / 100 : ""}
+              />
 
               {walletSelect("walletId", form.walletId)}
 
               {form.type === "transfer" ? (
                 <label>To {walletSelect("toWalletId", form.toWalletId ?? wallets[1]?.id)}</label>
               ) : (
-                <select name="category" defaultValue={form.category || CATS[0]}>
-                  {CATS.map((c) => <option key={c}>{c}</option>)}
+                <select name="category" key={form.type} defaultValue={addCatDefault} aria-label="Category">
+                  {addCats.map((c) => <option key={c}>{c}</option>)}
                 </select>
               )}
 
@@ -621,6 +658,12 @@ function App() {
                 </label>
               )}
 
+              {formError && (
+                <small className="field-error" role="alert">
+                  {formError}
+                </small>
+              )}
+
               <button className="primary">{form.id ? "Update" : "Save"}</button>
             </form>
           )}
@@ -631,55 +674,85 @@ function App() {
         <>
           <h2>Bills</h2>
           <ul>{bills.map((b) => dueRow("bill", b))}</ul>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              if (cents(f.get("amount")) <= 0) return;
-              await db.bills.add({
-                name: String(f.get("name")).trim(),
-                amount: cents(f.get("amount")),
-                dueDate: String(f.get("due")),
-                day: Number(String(f.get("due")).slice(8)),
-              });
-              e.currentTarget.reset();
-            }}
+          <button
+            type="button"
+            className="add-toggle"
+            onClick={() => setShowBillForm((v) => !v)}
+            aria-expanded={showBillForm}
           >
-            <input name="name" placeholder="Bill, e.g. Internet" required />
-            <input name="amount" inputMode="decimal" placeholder="Monthly amount" required />
-            <label>
-              Next due date <input name="due" type="date" required />
-            </label>
-            <button className="primary">Add bill</button>
-          </form>
+            {showBillForm ? "Cancel" : "＋ Add bill"}
+          </button>
+          {showBillForm && (
+            <form
+              className="add-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const formEl = e.currentTarget;
+                const f = new FormData(formEl);
+                if (cents(f.get("amount")) <= 0) return showToast("Enter a positive amount.");
+                await db.bills.add({
+                  name: String(f.get("name")).trim(),
+                  amount: cents(f.get("amount")),
+                  dueDate: String(f.get("due")),
+                  day: Number(String(f.get("due")).slice(8)),
+                });
+                formEl.reset();
+                setShowBillForm(false);
+                showToast("Bill added");
+              }}
+            >
+              <input name="name" placeholder="Bill, e.g. Internet" required />
+              <input name="amount" inputMode="decimal" placeholder="Monthly amount" required />
+              <label>
+                Next due date <input name="due" type="date" required />
+              </label>
+              <button className="primary">Add bill</button>
+            </form>
+          )}
 
           <h2>Debts / installments</h2>
           <ul>{open.map((d) => dueRow("debt", d))}</ul>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              const f = new FormData(e.currentTarget);
-              if (cents(f.get("total")) <= 0 || cents(f.get("monthly")) <= 0) return;
-              await db.debts.add({
-                name: String(f.get("name")).trim(),
-                total: cents(f.get("total")),
-                monthly: cents(f.get("monthly")),
-                paid: 0,
-                cyc: 0,
-                nextDueDate: String(f.get("due")),
-                day: Number(String(f.get("due")).slice(8)),
-              });
-              e.currentTarget.reset();
-            }}
+          <button
+            type="button"
+            className="add-toggle"
+            onClick={() => setShowDebtForm((v) => !v)}
+            aria-expanded={showDebtForm}
           >
-            <input name="name" placeholder="e.g. Credit card" required />
-            <input name="total" inputMode="decimal" placeholder="Total debt" required />
-            <input name="monthly" inputMode="decimal" placeholder="Monthly payment" required />
-            <label>
-              Next due date <input name="due" type="date" required />
-            </label>
-            <button className="primary">Add debt</button>
-          </form>
+            {showDebtForm ? "Cancel" : "＋ Add debt"}
+          </button>
+          {showDebtForm && (
+            <form
+              className="add-form"
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const formEl = e.currentTarget;
+                const f = new FormData(formEl);
+                if (cents(f.get("total")) <= 0 || cents(f.get("monthly")) <= 0) {
+                  return showToast("Enter positive amounts.");
+                }
+                await db.debts.add({
+                  name: String(f.get("name")).trim(),
+                  total: cents(f.get("total")),
+                  monthly: cents(f.get("monthly")),
+                  paid: 0,
+                  cyc: 0,
+                  nextDueDate: String(f.get("due")),
+                  day: Number(String(f.get("due")).slice(8)),
+                });
+                formEl.reset();
+                setShowDebtForm(false);
+                showToast("Debt added");
+              }}
+            >
+              <input name="name" placeholder="e.g. Credit card" required />
+              <input name="total" inputMode="decimal" placeholder="Total debt" required />
+              <input name="monthly" inputMode="decimal" placeholder="Monthly payment" required />
+              <label>
+                Next due date <input name="due" type="date" required />
+              </label>
+              <button className="primary">Add debt</button>
+            </form>
+          )}
         </>
       )}
 
@@ -692,10 +765,7 @@ function App() {
           payday={payday}
           onPay={openPay}
           onEditTx={load}
-          onDeleteTx={(t) => {
-            const msg = t.link ? "Delete this payment? The due date will be restored." : "Delete this transaction?";
-            if (confirm(msg)) removeTx(t);
-          }}
+          onDeleteTx={handleRemoveTx}
         />
       )}
 
@@ -721,34 +791,66 @@ function App() {
           onExportCsv={exportCsv}
           onImportFile={handleImportFile}
           onEraseAll={handleEraseAll}
+          onCheckForUpdates={update.checkForUpdates}
         />
       )}
 
       {tab === "History" && (
         <>
           <div className="card">
-            <input placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} />
-            <div className="row">
-              <select value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type">
-                <option value="all">All types</option>
-                <option value="expense">Expense</option>
-                <option value="income">Income</option>
-                <option value="transfer">Transfer</option>
-              </select>
-              <select
-                value={walletF}
-                onChange={(e) => setWalletF(e.target.value === "all" ? "all" : Number(e.target.value))}
-                aria-label="Wallet"
+            <input placeholder="Search..." value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search transactions" />
+            <div className="filter-bar">
+              <button
+                type="button"
+                className="filter-toggle"
+                onClick={() => setFiltersOpen((v) => !v)}
+                aria-expanded={filtersOpen}
               >
-                <option value="all">All wallets</option>
-                {wallets.map((w) => (
-                  <option key={w.id} value={w.id}>{w.name}</option>
-                ))}
-              </select>
+                Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
+              </button>
+              {activeFilterCount > 0 && (
+                <button
+                  type="button"
+                  className="text-btn"
+                  onClick={() => {
+                    setTypeF("all");
+                    setWalletF("all");
+                    setPeriodF("all");
+                  }}
+                >
+                  Clear
+                </button>
+              )}
+              <span className="muted small filter-count">
+                {visible.length} {visible.length === 1 ? "transaction" : "transactions"}
+              </span>
             </div>
-            <p className="muted small">
-              {visible.length} {visible.length === 1 ? "transaction" : "transactions"}
-            </p>
+            {filtersOpen && (
+              <div className="row filter-row">
+                <select value={typeF} onChange={(e) => setTypeF(e.target.value)} aria-label="Type">
+                  <option value="all">All types</option>
+                  <option value="expense">Expense</option>
+                  <option value="income">Income</option>
+                  <option value="transfer">Transfer</option>
+                </select>
+                <select
+                  value={walletF}
+                  onChange={(e) => setWalletF(e.target.value === "all" ? "all" : Number(e.target.value))}
+                  aria-label="Wallet"
+                >
+                  <option value="all">All wallets</option>
+                  {wallets.map((w) => (
+                    <option key={w.id} value={w.id}>{w.name}</option>
+                  ))}
+                </select>
+                <select value={periodF} onChange={(e) => setPeriodF(e.target.value)} aria-label="Period">
+                  <option value="all">All time</option>
+                  <option value="month">This month</option>
+                  <option value="30d">Last 30 days</option>
+                  <option value="year">This year</option>
+                </select>
+              </div>
+            )}
           </div>
           <ul>{visible.length ? visible.map(txRow) : <li className="empty">No matching transactions.</li>}</ul>
         </>
@@ -839,6 +941,14 @@ function App() {
             </div>
           </form>
         </Modal>
+      )}
+
+      <UpdatePrompt update={update} />
+
+      {toast && (
+        <div className="toast" role="status" aria-live="polite">
+          <span>{toast}</span>
+        </div>
       )}
     </main>
   );
