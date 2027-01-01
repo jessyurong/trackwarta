@@ -1,4 +1,11 @@
-export const CATS = ["Food", "Transport", "Mobile Load", "School", "Bills", "Debt", "Salary", "Allowance", "Other"];
+export const EXPENSE_CATS = ["Food", "Transport", "Mobile Load", "School", "Bills", "Debt", "Other"];
+
+export const INCOME_CATS = ["Salary", "Allowance", "Other"];
+
+/** Union ng lahat ng categories (colors, legacy data). */
+export const CATS = [...EXPENSE_CATS, ...INCOME_CATS.filter((c) => !EXPENSE_CATS.includes(c))];
+
+export const catsFor = (type: string) => (type === "income" ? INCOME_CATS : EXPENSE_CATS);
 
 export const CATEGORY_COLORS: Record<string, string> = {
   Food: "#e07a5f",
