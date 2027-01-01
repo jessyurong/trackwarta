@@ -349,9 +349,9 @@ function App() {
           {t.type === "income" ? "+" : t.type === "expense" ? "−" : ""}
           {peso(t.amount)}
         </span>
-        {!t.link && <button onClick={() => load(t)}>Edit</button>}
+        {!t.link && <button className="tx-action" onClick={() => load(t)}>Edit</button>}
         {(!t.link || !later) && (
-          <button onClick={() => handleRemoveTx(t)}>Delete</button>
+          <button className="tx-action" onClick={() => handleRemoveTx(t)}>Delete</button>
         )}
       </li>
     );
