@@ -223,3 +223,4 @@ input[type=checkbox],input[type=file]{min-height:auto}
 .acc-body .hint{margin:0}
 .acc-body .grid-form{margin:0}
 .acc-body .muted.small{margin:0}
+.tx-action{min-height:32px;padding:4px 9px;font-size:.72rem;line-height:1.1;border-radius:6px}
